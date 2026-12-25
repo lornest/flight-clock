@@ -15,6 +15,7 @@
 //! before acting on it, as it would input from the network.
 
 use crate::config::Config;
+use crate::utils::platform::is_dev_machine;
 use crate::wifi::manager::ScannedNetwork;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -39,15 +40,15 @@ const RECONNECT_EVERY: Duration = Duration::from_secs(1);
 const PORTAL_SEEN_EVERY: Duration = Duration::from_secs(2);
 
 /// Socket path: $FLIGHT_CLOCK_WEB_SOCKET, else /run/flight-clock/web.sock on
-/// the Pi and a per-user file in the temp folder on a dev machine.
+/// the Pi and a file in the temp folder on a dev machine.
 pub fn socket_path() -> PathBuf {
     if let Some(path) = std::env::var_os("FLIGHT_CLOCK_WEB_SOCKET") {
         return PathBuf::from(path);
     }
-    if cfg!(target_os = "linux") {
-        PathBuf::from(SOCKET_PATH)
-    } else {
+    if is_dev_machine() {
         std::env::temp_dir().join("flight-clock-web.sock")
+    } else {
+        PathBuf::from(SOCKET_PATH)
     }
 }
 

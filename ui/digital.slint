@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Shape, Ring, Wordmark } from "shapes.slint";
+import { Shape, Ring, Wordmark, Sleigh, SleighTeam } from "shapes.slint";
 
 // Digital clock face (brand design "Digital – plane orbits the face").
 // The amber ring fills clockwise through each minute with a plane riding its
@@ -15,6 +15,7 @@ export component DigitalClock inherits Rectangle {
     // SVG paths: progress arc and the plane at its end
     in property <string> progress-path: "";
     in property <string> plane-path: "";
+    in property <SleighTeam> sleigh;
     // False until the Pi has the time from the network; the time then reads "--:--"
     in property <bool> time-known: true;
 
@@ -81,15 +82,19 @@ export component DigitalClock inherits Rectangle {
     }
 
     // Plane with a ground-coloured outline so it reads over the ring
-    Shape {
+    if !Theme.christmas: Shape {
         commands: root.plane-path;
         fill: Theme.bg;
         stroke: Theme.bg;
         stroke-width: 5px;
         stroke-line-join: round;
     }
-    Shape {
+    if !Theme.christmas: Shape {
         commands: root.plane-path;
         fill: Theme.accent;
+    }
+    if Theme.christmas: Sleigh {
+        team: root.sleigh;
+        nose-scale: 0.8;
     }
 }

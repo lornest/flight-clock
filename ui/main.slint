@@ -1,4 +1,5 @@
 import { Theme } from "theme.slint";
+import { SleighTeam } from "shapes.slint";
 import { Clock } from "clock.slint";
 import { Alert, AlertBeacon, AlertFlightDetail } from "alert.slint";
 import { Radar, RadarBeacon, TrailPoint, CompassLabel } from "radar.slint";
@@ -11,7 +12,7 @@ import { PhoneLink } from "link.slint";
 import { Tour } from "tour.slint";
 import { Detail, FlightDetail } from "detail.slint";
 
-export { FlightDetail }
+export { FlightDetail, SleighTeam }
 export { Theme, AlertBeacon, AlertFlightDetail, RadarBeacon, TrailPoint, CompassLabel }
 
 export component App inherits Window {
@@ -52,6 +53,7 @@ export component App inherits Window {
     in property <float> second-angle: 0;
     in property <string> date-text: "";
     in property <string> second-plane: "";
+    in property <SleighTeam> second-sleigh;
     // "HH:MM" for the radar status pill and the digital face
     in property <string> time-text: "";
     // False until the system clock has been set from the network
@@ -59,9 +61,10 @@ export component App inherits Window {
     // Clock face id (see CLOCK_FACES in src/config.rs): "analog" or "digital"
     in property <string> clock-face: "analog";
     in property <bool> show-date: true;
-    // Digital face paths (progress arc and orbiting plane)
+    // Digital face paths (progress arc and orbiting plane/sleigh)
     in property <string> digital-progress: "";
     in property <string> digital-plane: "";
+    in property <SleighTeam> digital-sleigh;
     // Settings page address shown on the settings menu, e.g. "flight-clock.local"
     in property <string> web-address: "";
     // Pairing code for the settings page; shown over everything while set
@@ -179,6 +182,7 @@ export component App inherits Window {
         date-text: root.date-text;
         show-date: root.show-date;
         second-plane: root.second-plane;
+        second-sleigh: root.second-sleigh;
         time-known: root.time-known;
     }
 
@@ -189,6 +193,7 @@ export component App inherits Window {
         progress-path: root.digital-progress;
         time-known: root.time-known;
         plane-path: root.digital-plane;
+        sleigh: root.digital-sleigh;
     }
 
     // Radar screen

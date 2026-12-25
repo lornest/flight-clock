@@ -67,12 +67,20 @@ back to the previous one.
 
 ```
 cargo test
-SLINT_BACKEND=winit-software cargo run          # clock window on your computer
+SLINT_BACKEND=winit-software cargo run          # clock window on your computer (macOS)
+FLIGHT_CLOCK_DEV=1 SLINT_BACKEND=winit-software cargo run   # the same on Linux
 FLIGHT_CLOCK_SCREEN=radar ...                   # start on the radar
 FLIGHT_CLOCK_ADSB_URL=http://localhost:8099 ... # made-up aircraft: run scripts/demo-feed.py first
 FLIGHT_CLOCK_CONFIG=/tmp/fc.json ...            # use a local config file
+FLIGHT_CLOCK_CHRISTMAS=1 ...                    # preview the 24–26 Dec Christmas theme (0 to turn off)
 ```
-The settings page runs on `http://localhost:8080` locally.
+The settings page runs on `http://localhost:8080` locally. Saving settings
+needs `FLIGHT_CLOCK_CONFIG`, as the default config file is in `/etc`.
+
+On Linux, `FLIGHT_CLOCK_DEV=1` says this is a dev machine and not a clock:
+WiFi control is simulated, the settings page runs in the same process, and
+your computer's backlight is left alone. Don't run the clock on your own
+computer without it.
 
 On the Pi, FlightClock is two processes. `flight-clock.service` (root) drives
 the screen, WiFi and updates. `flight-clock-web.service` runs the settings

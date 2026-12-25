@@ -14,6 +14,7 @@
 //! - Online but the network disappears for several minutes: start setup.
 //! - Back online after the hotspot has been up: reclaim the `.local` name.
 
+use crate::utils::platform::is_dev_machine;
 use crate::wifi::manager::{new_hotspot_password, Network, WifiManager};
 use crate::wifi::portal::PortalState;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -83,7 +84,7 @@ impl<F: Fn(WifiUiState)> Supervisor<F> {
 
     /// Runs forever.
     pub fn run(mut self) {
-        if !cfg!(target_os = "linux") {
+        if is_dev_machine() {
             return self.run_simulated();
         }
 
@@ -95,7 +96,7 @@ impl<F: Fn(WifiUiState)> Supervisor<F> {
         }
     }
 
-    /// Non-Linux dev builds: no WiFi control, but the setup screen can still
+    /// Dev machines: no WiFi control, but the setup screen can still
     /// be opened and cancelled to check the UI.
     fn run_simulated(self) {
         self.network_ready.store(true, Ordering::Relaxed);

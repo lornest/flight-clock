@@ -17,6 +17,7 @@ use flight::poller::{FlightState, NewFlightWithInfo, PollEvent, Poller};
 use flight::types::SlimFlight;
 use ipc::{FromWeb, ToWeb, WebLink};
 use utils::geo::{calculate_distance, calculate_plane_rotation, direction_to_degrees, polar_to_screen};
+use utils::platform::is_dev_machine;
 use wifi::portal::PortalState;
 use wifi::supervisor::{Supervisor, WifiCommand, WifiUiState};
 
@@ -88,8 +89,12 @@ const HEADING_LINE_PX: f64 = 22.0;
 const TRAIL_POINTS: usize = 3;
 /// Second hand plane distance from the centre
 const SECOND_PLANE_RADIUS: f64 = 186.0;
+/// Christmas sleigh orbit radius on the analog face (between numerals and ticks)
+const SECOND_SLEIGH_RADIUS: f64 = 192.0;
 /// Digital face: radius of the progress ring the plane orbits on
 const ORBIT_RADIUS: f64 = 220.0;
+/// Digital face: slightly inset radius for the Christmas sleigh so antlers stay inside the outer ring
+const ORBIT_SLEIGH_RADIUS: f64 = 216.0;
 /// Below this altitude (feet) labels show altitude ("A025"), above it flight level ("FL340")
 const TRANSITION_ALTITUDE_FT: i32 = 6000;
 
@@ -161,12 +166,18 @@ fn main() {
     let started_at = Instant::now();
 
     let ui = App::new().unwrap();
+    if is_dev_machine() {
+        // Slint's winit backend can otherwise open the window at 800x600
+        // (seen on Wayland), larger than the clock
+        ui.window().set_size(slint::LogicalSize::new(480.0, 480.0));
+    }
     ui.set_facing_direction(config.facing_direction.clone().into());
     ui.set_radar_compass(model(compass_labels(&config.facing_direction)));
     ui.set_radar_ring_labels(model(ring_labels(config.radius_nm)));
     ui.set_clock_face(normalise_face(&config.clock_face).into());
     ui.set_show_date(config.show_date);
-    apply_colours(&ui, &config);
+    let initial_synced = time_is_synced();
+    apply_colours(&ui, &config, is_christmas_now(chrono::Local::now().date_naive(), initial_synced));
     ui.set_tour_step(if config.hints_seen { 0 } else { 1 });
 
     // Dev aid: FLIGHT_CLOCK_SCREEN=radar starts on the radar (e.g. for screenshots)
@@ -259,7 +270,7 @@ fn main() {
     // On the Pi the web server is its own systemd unit. On a dev machine
     // (or with FLIGHT_CLOCK_WEB_IN_PROCESS=1) run it here on a thread; it
     // still goes through the socket, so the same code is exercised.
-    if cfg!(not(target_os = "linux")) || std::env::var_os("FLIGHT_CLOCK_WEB_IN_PROCESS").is_some() {
+    if is_dev_machine() || std::env::var_os("FLIGHT_CLOCK_WEB_IN_PROCESS").is_some() {
         std::thread::spawn(move || web::run(http_port));
     }
     {
@@ -383,7 +394,7 @@ fn main() {
     // --- Clock update callback ---
     // The Pi has no clock of its own: until the time arrives from the network
     // the faces show none, rather than a confident wrong one.
-    let time_synced = Arc::new(AtomicBool::new(time_is_synced()));
+    let time_synced = Arc::new(AtomicBool::new(initial_synced));
     if !time_synced.load(Ordering::Relaxed) {
         eprintln!("Waiting for the time from the network");
         let time_synced = time_synced.clone();
@@ -410,6 +421,12 @@ fn main() {
 
             let time_known = time_synced.load(Ordering::Relaxed);
             ui.set_time_known(time_known);
+
+            // Auto-apply the Christmas theme on 24–26 December (including across midnight)
+            let christmas = is_christmas_now(now.date_naive(), time_known);
+            if ui.global::<Theme>().get_christmas() != christmas {
+                apply_colours(&ui, &prefs_clock.lock().unwrap(), christmas);
+            }
 
             // Details screen: back to the radar when it has been up long
             // enough, the aircraft has gone quiet, or night hours begin
@@ -439,8 +456,17 @@ fn main() {
             ui.set_hour_angle((h % 12.0) * 30.0 + m * 0.5);
             if ui.get_clock_face() == "digital" {
                 let minute_fraction = s as f64 / 60.0;
-                ui.set_digital_progress(ui_paths::progress_arc(ORBIT_RADIUS, minute_fraction).into());
-                ui.set_digital_plane(ui_paths::orbit_plane(ORBIT_RADIUS, minute_fraction).into());
+                if christmas {
+                    // End the golden progress arc just behind Santa's sleigh so it trails cleanly
+                    let trail_end = (minute_fraction - ui_paths::ORBIT_SLEIGH_TAIL_FRACTION).max(0.0);
+                    ui.set_digital_progress(ui_paths::progress_arc(ORBIT_RADIUS, trail_end).into());
+                    ui.set_digital_sleigh(to_sleigh_team(ui_paths::orbit_sleigh(ORBIT_SLEIGH_RADIUS, minute_fraction)));
+                } else {
+                    ui.set_digital_progress(ui_paths::progress_arc(ORBIT_RADIUS, minute_fraction).into());
+                    ui.set_digital_plane(ui_paths::orbit_plane(ORBIT_RADIUS, minute_fraction).into());
+                }
+            } else if christmas {
+                ui.set_second_sleigh(to_sleigh_team(ui_paths::second_hand_sleigh(s as f64 * 6.0, SECOND_SLEIGH_RADIUS)));
             } else {
                 ui.set_second_plane(ui_paths::second_hand_plane(s as f64 * 6.0, SECOND_PLANE_RADIUS).into());
             }
@@ -448,6 +474,7 @@ fn main() {
             ui.set_time_text(if time_known { now.format("%H:%M").to_string() } else { "--:--".to_string() }.into());
         }
     });
+    ui.invoke_update_clock();
 
     // --- Night mode: a touch wakes the screen for a while ---
     {
@@ -693,7 +720,7 @@ fn web_port() -> u16 {
     std::env::var("FLIGHT_CLOCK_HTTP_PORT")
         .ok()
         .and_then(|p| p.parse().ok())
-        .unwrap_or(if cfg!(target_os = "linux") { 80 } else { 8080 })
+        .unwrap_or(if is_dev_machine() { 8080 } else { 80 })
 }
 
 /// Address shown on the settings menu, e.g. "flight-clock.local".
@@ -701,7 +728,7 @@ fn web_address(port: u16) -> String {
     let host = std::fs::read_to_string("/etc/hostname")
         .ok()
         .map(|h| h.trim().to_string())
-        .filter(|h| !h.is_empty() && cfg!(target_os = "linux"))
+        .filter(|h| !h.is_empty() && !is_dev_machine())
         .map(|h| format!("{}.local", h))
         .unwrap_or_else(|| "localhost".to_string());
     if port == 80 {
@@ -887,25 +914,65 @@ fn apply_web_event(
             ui.set_radar_ring_labels(model(ring_labels(cfg.radius_nm)));
             ui.set_clock_face(normalise_face(&cfg.clock_face).into());
             ui.set_show_date(cfg.show_date);
-            apply_colours(ui, &cfg);
+            let christmas = ui.global::<Theme>().get_christmas();
+            apply_colours(ui, &cfg, christmas);
             ui.invoke_update_clock();
         }
     }
 }
 
-/// Apply the chosen accent and background colours.
-fn apply_colours(ui: &App, cfg: &Config) {
+/// Should the Christmas theme be active for this local date?
+/// Auto-applies on 24–26 December (when the clock knows the real time), or can
+/// be forced on/off for testing via FLIGHT_CLOCK_CHRISTMAS=1 / 0.
+fn is_christmas_now(date: chrono::NaiveDate, time_known: bool) -> bool {
+    is_christmas_with_override(date, time_known, std::env::var("FLIGHT_CLOCK_CHRISTMAS").ok().as_deref())
+}
+
+fn is_christmas_with_override(date: chrono::NaiveDate, time_known: bool, env_override: Option<&str>) -> bool {
+    match env_override {
+        Some("1") => true,
+        Some("0") => false,
+        _ => time_known && config::is_christmas_date(chrono::Datelike::month(&date), chrono::Datelike::day(&date)),
+    }
+}
+
+fn to_sleigh_team(p: ui_paths::SleighPaths) -> SleighTeam {
+    SleighTeam {
+        reins: p.reins.into(),
+        gold: p.gold.into(),
+        red: p.red.into(),
+        white: p.white.into(),
+        reindeer: p.reindeer.into(),
+        dust_bright: p.dust_bright.into(),
+        dust_dim: p.dust_dim.into(),
+        nose_x: p.nose_x as f32,
+        nose_y: p.nose_y as f32,
+    }
+}
+
+/// Apply the chosen accent and background colours (or the festive Christmas
+/// palette on 24–26 December).
+fn apply_colours(ui: &App, cfg: &Config, christmas: bool) {
     let theme = ui.global::<Theme>();
-    let (ground, surface, panel) = cfg.background_hex();
+    theme.set_christmas(christmas);
+    let (accent, (ground, surface, panel), (line, line_tick, grid, grid_faint)) = if christmas {
+        (config::CHRISTMAS_ACCENT, config::CHRISTMAS_BG, config::CHRISTMAS_LINES)
+    } else {
+        (cfg.accent_hex(), cfg.background_hex(), config::DEFAULT_LINES)
+    };
     let set = |hex: &str, f: &dyn Fn(slint::Color)| {
         if let Some(c) = parse_hex_colour(hex) {
             f(c)
         }
     };
-    set(cfg.accent_hex(), &|c| theme.set_accent(c));
+    set(accent, &|c| theme.set_accent(c));
     set(ground, &|c| theme.set_bg(c));
     set(surface, &|c| theme.set_surface(c));
     set(panel, &|c| theme.set_panel(c));
+    set(line, &|c| theme.set_line(c));
+    set(line_tick, &|c| theme.set_line_tick(c));
+    set(grid, &|c| theme.set_grid(c));
+    set(grid_faint, &|c| theme.set_grid_faint(c));
 }
 
 /// "#RRGGBB" to a Slint colour.
@@ -1014,9 +1081,12 @@ fn set_night_dim(ui: &App, dim: f32) {
 }
 
 /// Switch the display's backlight. The HyperPixel's is on/off only, which is
-/// why "dim" darkens the picture instead. Does nothing where there is no
-/// backlight to control (a dev machine).
+/// why "dim" darkens the picture instead. Does nothing on a dev machine, whose
+/// backlight isn't ours to switch.
 fn set_backlight(on: bool) {
+    if is_dev_machine() {
+        return;
+    }
     let Ok(entries) = std::fs::read_dir("/sys/class/backlight") else { return };
     for entry in entries.flatten() {
         let path = entry.path().join("brightness");
@@ -1817,5 +1887,20 @@ mod tests {
         assert_eq!(night_dim(&off, night, true, false), 0.0);
         assert_eq!(night_dim(&off, night, false, true), 0.0);
         assert_eq!(night_dim(&Config::default(), night, false, false), 0.0);
+    }
+
+    #[test]
+    fn christmas_theme_auto_applies_and_respects_time_sync_and_override() {
+        let d = |m, day| chrono::NaiveDate::from_ymd_opt(2026, m, day).unwrap();
+        assert!(!is_christmas_with_override(d(12, 23), true, None));
+        assert!(is_christmas_with_override(d(12, 24), true, None));
+        assert!(is_christmas_with_override(d(12, 25), true, None));
+        assert!(is_christmas_with_override(d(12, 26), true, None));
+        assert!(!is_christmas_with_override(d(12, 27), true, None));
+        // Unsynced clock on boot doesn't guess Christmas
+        assert!(!is_christmas_with_override(d(12, 25), false, None));
+        // Explicit env override works either way
+        assert!(is_christmas_with_override(d(7, 10), false, Some("1")));
+        assert!(!is_christmas_with_override(d(12, 25), true, Some("0")));
     }
 }

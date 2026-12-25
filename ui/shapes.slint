@@ -139,6 +139,7 @@ export component CenteredText inherits Text {
 }
 
 // The two-tone "FlightClock" wordmark, centred on (cx, cy).
+// In Christmas mode it wears a Santa hat on the "F" and a holly sprig on the right.
 export component Wordmark inherits Rectangle {
     in property <length> cx;
     in property <length> cy;
@@ -162,7 +163,7 @@ export component Wordmark inherits Rectangle {
             font-size: root.size;
             font-weight: 600;
             letter-spacing: root.spacing;
-            color: Theme.fg;
+            color: Theme.christmas ? Theme.christmas-snow : Theme.fg;
             vertical-alignment: center;
         }
         Text {
@@ -174,5 +175,152 @@ export component Wordmark inherits Rectangle {
             color: Theme.accent;
             vertical-alignment: center;
         }
+    }
+
+    // Santa hat perched on the top-left of the "F"
+    if Theme.christmas: Rectangle {
+        x: root.pad-x - root.size * 0.42;
+        y: -root.size * 0.22;
+        width: root.size * 0.96;
+        height: root.size * 0.72;
+        background: transparent;
+
+        Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 24;
+            viewbox-height: 18;
+            fill: Theme.christmas-red;
+            commands: "M9 13.5C8 9 7 7.5 3.5 8.8C5.2 4.2 10.5 1.8 15.5 3.5C18.8 4.8 20.4 8.8 20.5 12.6Z";
+        }
+        Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 24;
+            viewbox-height: 18;
+            fill: Theme.christmas-snow;
+            commands: "M7.5 14.2C11 11.8 18 11.2 21.5 12.8C22.3 13.8 21.5 15.6 20 15.8C16 15.4 11 15.6 8 16.2C6.8 16.0 6.8 14.8 7.5 14.2Z";
+        }
+        Dot {
+            cx: parent.width * 3.0 / 24;
+            cy: parent.height * 9.6 / 18;
+            r: root.size * 0.11;
+            background: Theme.christmas-snow;
+        }
+    }
+
+    // Holly leaves and three red berries on the top-right of "Clock"
+    if Theme.christmas: Rectangle {
+        x: root.width - root.pad-x - root.size * 0.40;
+        y: -root.size * 0.16;
+        width: root.size * 0.88;
+        height: root.size * 0.66;
+        background: transparent;
+
+        Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 24;
+            viewbox-height: 18;
+            fill: Theme.christmas-green;
+            commands: "M11.5 10.5C9 8 8.5 5 5.5 4.5C6.2 7 4.2 8.5 1.8 9.5C4.5 11.2 5.2 13 6.5 14.2C8.5 12.2 10 12 11.5 10.5ZM12.5 10.5C15 8 15.5 5 18.5 4.5C17.8 7 19.8 8.5 22.2 9.5C19.5 11.2 18.8 13 17.5 14.2C15.5 12.2 14 12 12.5 10.5Z";
+        }
+        Dot {
+            cx: parent.width * 12.0 / 24;
+            cy: parent.height * 10.2 / 18;
+            r: root.size * 0.085;
+            background: Theme.christmas-red;
+        }
+        Dot {
+            cx: parent.width * 9.7 / 24;
+            cy: parent.height * 12.6 / 18;
+            r: root.size * 0.08;
+            background: Theme.christmas-red;
+        }
+        Dot {
+            cx: parent.width * 14.3 / 24;
+            cy: parent.height * 12.6 / 18;
+            r: root.size * 0.08;
+            background: Theme.christmas-red;
+        }
+    }
+}
+
+// Rotated path layers for Santa's sleigh, three reindeer and Rudolph's red nose.
+export struct SleighTeam {
+    reins: string,
+    gold: string,
+    red: string,
+    white: string,
+    reindeer: string,
+    dust-bright: string,
+    dust-dim: string,
+    nose-x: float,
+    nose-y: float,
+}
+
+// Santa's sleigh and reindeer team, drawn from pre-rotated Rust paths.
+export component Sleigh inherits Rectangle {
+    width: Theme.display-size;
+    height: Theme.display-size;
+    background: transparent;
+
+    in property <SleighTeam> team;
+    in property <float> nose-scale: 1.0;
+
+    if root.team.dust-dim != "": Shape {
+        commands: root.team.dust-dim;
+        fill: Theme.accent.with-alpha(0.35);
+    }
+    if root.team.dust-bright != "": Shape {
+        commands: root.team.dust-bright;
+        fill: Theme.accent.with-alpha(0.75);
+    }
+    Shape {
+        commands: root.team.reins;
+        stroke: Theme.accent;
+        stroke-width: 1.3px;
+        stroke-line-cap: round;
+    }
+    Shape {
+        commands: root.team.gold;
+        fill: Theme.accent;
+    }
+    Shape {
+        commands: root.team.red;
+        fill: Theme.christmas-red;
+    }
+    Shape {
+        commands: root.team.white;
+        fill: Theme.christmas-snow;
+    }
+    Shape {
+        commands: root.team.reindeer;
+        fill: Theme.christmas-reindeer;
+    }
+    // Rudolph's glowing red nose
+    Dot {
+        cx: root.team.nose-x * 1px;
+        cy: root.team.nose-y * 1px;
+        r: 4.6px * root.nose-scale;
+        background: Theme.christmas-nose.with-alpha(0.32);
+    }
+    Dot {
+        cx: root.team.nose-x * 1px;
+        cy: root.team.nose-y * 1px;
+        r: 2.3px * root.nose-scale;
+        background: Theme.christmas-nose;
+    }
+    Dot {
+        cx: (root.team.nose-x - 0.6 * root.nose-scale) * 1px;
+        cy: (root.team.nose-y - 0.6 * root.nose-scale) * 1px;
+        r: 0.75px * root.nose-scale;
+        background: #FFD8D8;
     }
 }

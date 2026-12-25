@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Shape, Needle, Spoke, Ring, Dot, CenteredText, Wordmark } from "shapes.slint";
+import { Shape, Needle, Spoke, Ring, Dot, CenteredText, Wordmark, Sleigh, SleighTeam } from "shapes.slint";
 
 // Analogue clock face (brand design "Analog clock face").
 // Tick coordinates come from scripts/gen-ui-paths.py. The plane on the
@@ -17,6 +17,8 @@ export component Clock inherits Rectangle {
     in property <bool> show-date: true;
     // SVG path of the plane at the tip of the second hand
     in property <string> second-plane: "";
+    // Festive Christmas second hand: Santa's sleigh and reindeer team
+    in property <SleighTeam> second-sleigh;
     // False until the Pi has the time from the network (it has no clock of
     // its own): no hands rather than the wrong time
     in property <bool> time-known: true;
@@ -111,16 +113,19 @@ export component Clock inherits Rectangle {
         tip-width: 5;
         color: Theme.fg;
     }
-    Spoke {
+    if !Theme.christmas: Spoke {
         angle: root.second-angle;
         length: 178;
         tail: 42;
         stroke: Theme.accent;
         stroke-width: 2px;
     }
-    Shape {
+    if !Theme.christmas: Shape {
         commands: root.second-plane;
         fill: Theme.accent;
+    }
+    if Theme.christmas: Sleigh {
+        team: root.second-sleigh;
     }
     }
 

@@ -71,6 +71,20 @@ pub const BACKGROUNDS: [(&str, &str, &str, &str, &str); 2] = [
     ("black", "Black", "#000000", "#101214", "#15181B"),
 ];
 
+/// Default dial rings and ticks (line, line-tick, grid, grid-faint), matching ui/theme.slint.
+pub const DEFAULT_LINES: (&str, &str, &str, &str) = ("#2A3646", "#3A4757", "#223040", "#161F2A");
+
+/// Festive Christmas palette, applied automatically on 24–26 December:
+/// deep pine night-sky background with warm champagne gold accents.
+pub const CHRISTMAS_BG: (&str, &str, &str) = ("#091A13", "#10271D", "#143023");
+pub const CHRISTMAS_ACCENT: &str = "#F4C24D";
+pub const CHRISTMAS_LINES: (&str, &str, &str, &str) = ("#254D3B", "#35664F", "#1D3E2F", "#12261D");
+
+/// True on Christmas Eve, Christmas Day and Boxing Day (24–26 December).
+pub fn is_christmas_date(month: u32, day: u32) -> bool {
+    month == 12 && (24..=26).contains(&day)
+}
+
 /// Accent colours from the design: (config id, name, hex), in the design's order.
 pub const DEFAULT_ACCENT: &str = "amber";
 pub const ACCENTS: [(&str, &str, &str); 5] = [
@@ -550,6 +564,17 @@ mod accent_tests {
         assert_eq!(black.background_hex().0, "#000000");
         let unknown = Config { background: "white".into(), ..Config::default() };
         assert_eq!(unknown.background_hex().0, "#0B1118");
+    }
+
+    #[test]
+    fn christmas_theme_runs_from_24_to_26_december() {
+        assert!(!is_christmas_date(12, 23));
+        assert!(is_christmas_date(12, 24));
+        assert!(is_christmas_date(12, 25));
+        assert!(is_christmas_date(12, 26));
+        assert!(!is_christmas_date(12, 27));
+        assert!(!is_christmas_date(11, 25));
+        assert!(!is_christmas_date(1, 25));
     }
 }
 

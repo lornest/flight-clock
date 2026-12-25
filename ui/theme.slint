@@ -30,15 +30,23 @@ export global Theme {
     out property <color> fg-mid: #A3B1C2;       // radar data labels
     out property <color> fg-dim: #8A9AAD;       // secondary text
     out property <color> fg-faint: #6E7F93;     // tertiary labels
-    out property <color> line: #2A3646;         // outer ring, borders
-    out property <color> line-tick: #3A4757;    // minute ticks
-    out property <color> grid: #223040;         // radar rings
-    out property <color> grid-faint: #161F2A;   // faint rings / diagonals
+    in-out property <color> line: #2A3646;         // outer ring, borders
+    in-out property <color> line-tick: #3A4757;    // minute ticks
+    in-out property <color> grid: #223040;         // radar rings
+    in-out property <color> grid-faint: #161F2A;   // faint rings / diagonals
     // Accent: set from the config (amber, powder blue, coral, lime, lilac)
     in-out property <color> accent: #FFB547;   // amber by default
     out property <color> accent-soft: accent.with-alpha(0.6);
     out property <color> accent-faint: accent.with-alpha(0.22);
     out property <color> error: #F87171;
+
+    // Festive Christmas theme (auto-applied 24–26 December)
+    in-out property <bool> christmas: false;
+    out property <color> christmas-red: #E0353F;
+    out property <color> christmas-nose: #FF2E2E;
+    out property <color> christmas-green: #2FA364;
+    out property <color> christmas-reindeer: #DFB07C;
+    out property <color> christmas-snow: #F6F9FC;
 
     // Legacy aliases used by older components
     out property <color> accent-light: accent;

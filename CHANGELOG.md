@@ -3,6 +3,15 @@
 Versions follow [semantic versioning](https://semver.org). Each release's
 section here becomes its GitHub release notes.
 
+## [0.3.4] - 2026-12-25
+
+### Added
+- A Christmas theme that applies automatically on 24, 25 and 26 December
+  (and returns to your chosen colours on the 27th): a deep pine and gold
+  palette, Santa's sleigh pulled by three reindeer with Rudolph's glowing
+  red nose in place of the second hand on both clock faces, and a festive
+  Santa hat and holly sprig on the FlightClock logo.
+
 ## [0.3.3] - 2026-11-16
 
 ### Added
